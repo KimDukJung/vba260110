@@ -1,0 +1,160 @@
+Sub 훈련일추출()
+'
+' 매크로로 만든다음 일부 수정
+
+    With Sheets("전자시간표")
+         .Range("A2", .Cells(Rows.Count, 1).End(xlUp)).AdvancedFilter _
+         Action:=xlFilterCopy, CopyToRange:=.Range( _
+        "L2"), Unique:=True
+    End With
+End Sub
+
+
+
+Sub 훈련일복사()
+'
+' 훈련일복사 매크로
+    With Sheets("전자시간표")
+       .Range("L3", .Cells(Rows.Count, "L").End(xlUp)).Copy Sheets("훈련일지서식").Range("L6")
+    End With
+End Sub
+
+
+
+Sub 일차입력()
+'
+' 일차입력 매크로
+    With Sheets("훈련일지서식")
+       .Range("K6").Value = 1
+       .Range("K6").AutoFill Destination:=.Range("K6", "K" & .Cells(Rows.Count, "L").End(xlUp).Row), Type:=xlFillSeries
+    End With
+End Sub
+
+
+
+Sub 날짜변환()
+'
+' 날짜변환 매크로
+    With Sheets("훈련일지서식")
+        .Range("M6").Formula = "=DATE( LEFT( L6,4), MID(L6,5,2), RIGHT(L6,2))"
+        .Range("M6").AutoFill Destination:=.Range("M6", "M" & Cells(Rows.Count, "L").End(xlUp).Row)
+    End With
+    
+End Sub
+
+
+
+Sub 일차이름()
+'
+' 일차이름 매크로
+    With Sheets("훈련일지서식")
+        .Names.Add Name:="일차", RefersTo:= _
+        "=OFFSET(훈련일지서식!$K$6, 0, 0, COUNTA(훈련일지서식!$K:$K), 1 )"
+    End With
+End Sub
+
+
+
+Sub 일차전체()
+'
+' 일차전체 매크로
+    With Sheets("훈련일지서식")
+        .Names.Add Name:="일차전체", RefersTo:= _
+        "=OFFSET(훈련일지서식!$K$6, 0, 0, COUNTA(훈련일지서식!$K:$K), 3 )"
+    End With
+End Sub
+
+
+
+Sub 종합()
+ Call 훈련일추출
+ Call 훈련일복사
+ Call 일차입력
+ Call 날짜변환
+ Call 일차이름
+ Call 일차전체
+ Call 유효성검사
+ Columns("K:M").EntireColumn.Hidden = True
+End Sub
+
+
+
+Sub 유효성검사()
+'
+' 유효성검사 매크로
+    With Sheets("훈련일지서식").Range("e2").Validation
+        .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:= _
+        xlBetween, Formula1:="=일차"
+        .IgnoreBlank = True
+        .InCellDropdown = True
+        .IMEMode = xlIMEModeNoControl
+        .ShowInput = True
+        .ShowError = True
+    End With
+End Sub
+
+
+
+Sub content()
+
+Dim 일지, 시간표 As Worksheet
+Dim 과목, 훈련교사, 내용, 훈련일 As String
+Dim 훈련종료행, i, 일지시작행, 일지종료행 As Long
+Dim 날짜 As Date
+Dim 교사() As String
+Dim 과목내용() As String
+
+Set 일지 = Sheets("훈련일지서식")
+Set 시간표 = Sheets("전자시간표")
+
+훈련일 = Range("c9").Value
+
+If 훈련일 = "" Then Exit Sub
+일지시작행 = 15
+일지종료행 = 22
+훈련종료행 = 시간표.Cells(Rows.Count, 1).End(xlUp).Row
+
+Application.ScreenUpdating = False
+
+일지.Range("b" & 일지시작행 & ":g" & 일지종료행).ClearContents
+
+For i = 3 To 훈련종료행
+    On Error Resume Next
+    
+    날짜 = DateSerial(Left(시간표.Cells(i, 1).Value, 4), Mid(시간표.Cells(i, 1).Value, 5, 2), Right(시간표.Cells(i, 1).Value, 2))
+    If 날짜 = 훈련일 Then
+        교사 = Split(시간표.Cells(i, "g"), "_")
+        훈련교사 = 교사(0)
+        과목내용 = Split(시간표.Cells(i, "i"), "__")
+        If WorksheetFunction.CountA(과목내용) > 2 Then
+            과목 = 과목내용(0)
+            내용 = 과목내용(1)
+        Else
+            과목 = 과목내용(0)
+            내용 = 과목내용(0)
+        End If
+        
+        With 일지
+            .Cells(일지시작행, "b").Value = 과목
+            .Cells(일지시작행, "d").Value = 훈련교사
+            .Cells(일지시작행, "e").Value = 내용
+        End With
+            일지시작행 = 일지시작행 + 1
+            If 일지시작행 > 일지종료행 Then Exit Sub
+            
+    End If
+        
+  On Error GoTo 0
+  
+  Next i
+  Application.ScreenUpdating = True
+End Sub
+
+
+
+Private Sub Worksheet_Change(ByVal Target As Range)
+    If Not Intersect(Target, Range("e2")) Is Nothing Then
+        Call content
+    End If
+End Sub
+
